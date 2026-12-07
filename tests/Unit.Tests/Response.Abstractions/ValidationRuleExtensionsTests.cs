@@ -137,4 +137,14 @@ public class ValidationRuleExtensionsTests
         // Assert
         Assert.Empty(failures);
     }
+
+    [Fact]
+    public async Task ValidateAllAsync_DoesNotCreateFailuresForPassingRules()
+    {
+        var rule = new ValidationRule(
+            () => throw new InvalidOperationException("The failure factory ran for a passing rule."),
+            () => ValueTask.FromResult(true));
+
+        Assert.Empty(await new[] { rule }.ValidateAllAsync());
+    }
 }

@@ -1,15 +1,17 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Google.Protobuf;
+using Microsoft.AspNetCore.Mvc;
 using Ogu.Response;
 using Ogu.Response.Abstractions;
-using Sample.Api.Models.Dtos;
 using Sample.Api.Models.Requests;
 using Sample.Api.Models.ValidatedRequests;
+using Sample.Api.Protobuf;
 using System;
 using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Tasks;
+using ResponseFactory = Ogu.Response.Response;
 
 namespace Sample.Api.Controllers;
 
@@ -31,36 +33,31 @@ public class SamplesController(IValidator validator) : ControllerBase
             return notEmptyRule.Failure.ToResponse().ToAction();
         }
 
-        return HttpStatusCode.OK.ToSuccessResponse(Samples).ToActionDto();
+        return ResponseFactory.Ok(Samples).ToAction();
     }
 
     [HttpGet("examples/2")]
-    public IActionResult GetExample2()
+    public IResponse GetExample2()
     {
-        return HttpStatusCode.OK.ToFailureResponse(ErrorKind.ExampleErrorOccurred).ToActionDto();
+        return ResponseFactory.Fail(HttpStatusCode.OK, ErrorKind.ExampleErrorOccurred.ToError());
     }
 
     [HttpGet("examples/3")]
     public IActionResult GetExample3()
     {
-        return HttpStatusCode.OK.ToSuccessResponse(ErrorKind.ExampleErrorOccurred).ToActionDto();
+        return ResponseFactory.Ok(ErrorKind.ExampleErrorOccurred).ToAction();
     }
 
     [HttpGet("examples/5")]
     public IActionResult GetExample5()
     {
-        var samples = HttpStatusCode.OK.ToSuccessResponse(Samples);
-
-        samples.Extras["IsExample"] = true;
-
-        return samples.ToActionDto();
+        return ResponseFactory.Ok(Samples).WithExtra(SampleResponseMapping.IsExampleKey, true).ToAction();
     }
 
     [HttpGet("examples/6")]
     public IActionResult GetExample6()
     {
-        return HttpStatusCode.BadRequest
-            .ToFailureResponse(new ValidationFailure("example6", "value is required")).ToActionDto();
+        return new ValidationFailure("example6", "value is required").ToResponse().ToAction();
     }
 
     [HttpGet("examples/8")]
@@ -71,52 +68,55 @@ public class SamplesController(IValidator validator) : ControllerBase
             int x = 0;
             int y = 5 / x; // Will throw an exception
 
-            return HttpStatusCode.OK.ToSuccessResponse().ToActionDto();
+            return ResponseFactory.Empty().ToAction();
         }
         catch (Exception ex)
         {
-            return ex.ToResponse().ToActionDto();
+            return ex.ToResponse().ToAction();
         }
     }
 
     [HttpGet("examples/9")]
     public IActionResult GetExample9()
     {
-        return HttpStatusCode.OK.ToFailureResponse("Something went wrong...").ToActionDto();
+        return ResponseFactory.Fail(HttpStatusCode.OK, Error.Create("Something went wrong...")).ToAction();
     }
 
     [HttpPost("examples/10")]
     public IActionResult GetExample10([FromBody] SampleModel sample)
     {
         return ModelState.IsValid
-            ? HttpStatusCode.OK.ToSuccessResponse().ToActionDto()
-            : ModelState.ToActionDto();
+            ? ResponseFactory.Empty().ToAction()
+            : ModelState.ToAction();
     }
 
     [HttpPost("examples/11")]
     public IActionResult GetExample11()
     {
-        return HttpStatusCode.BadRequest.ToFailureResponse().ToActionDto();
+        return ResponseFactory.Fail(HttpStatusCode.BadRequest).ToAction();
     }
 
     [HttpGet("examples/12")]
     public IActionResult GetExample12()
     {
-        var rawData = """
-                      {
-                        "Data": {
-                          "Id": 1,
-                          "Name": "Oğulcan",
-                          "Age": 28,
-                          "No": 1,
-                          "Abilities": []
-                        }
-                      }
-                      """;
+        const string json = """
+                            {
+                              "Success": false,
+                              "Status": 400,
+                              "Errors": [{
+                                "Title": "Validation Error",
+                                "Description": "One or more validation errors occurred.",
+                                "Type": 1,
+                                "ValidationFailures": [{
+                                  "PropertyName": "Name",
+                                  "Message": "Name is required."
+                                }]
+                              }]
+                            }
+                            """;
 
-        var model = JsonSerializer.Deserialize<Response<SampleModel>>(rawData);
-
-        return HttpStatusCode.OK.ToSuccessResponse(model.Data).ToActionDto();
+        var response = JsonSerializer.Deserialize<Response<SampleModel>>(json);
+        return response.ToAction();
     }
 
     [HttpPost("examples/13")]
@@ -126,12 +126,12 @@ public class SamplesController(IValidator validator) : ControllerBase
         
         if (idRule.IsFailed())
         {
-            return idRule.Failure.ToResponse().ToActionDto();
+            return idRule.Failure.ToResponse().ToAction();
         }
 
         var storedIdValue = idRule.GetStoredValue<int>();
 
-        return HttpStatusCode.OK.ToSuccessResponse(storedIdValue).ToActionDto();
+        return ResponseFactory.Ok(storedIdValue).ToAction();
     }
 
     [HttpGet("examples/14")]
@@ -147,7 +147,7 @@ public class SamplesController(IValidator validator) : ControllerBase
         }
         catch (Exception ex)
         {
-            return ex.ToResponse(traceLevel).ToActionDto();
+            return ex.ToResponse(traceLevel).ToAction();
         }
     }
 
@@ -164,7 +164,7 @@ public class SamplesController(IValidator validator) : ControllerBase
     {
         var validated = await validator.ValidateAsync<GetExamplesSixteenRequest, ValidatedGetExamplesSixteenRequest>(request);
 
-        return validated.HasFailed ? validated.Failures.ToResponse().ToActionDto() : HttpStatusCode.OK.ToSuccessResponse(validated.ParsedIds).ToActionDto();
+        return validated.HasFailed ? validated.Failures.ToResponse().ToAction() : ResponseFactory.Ok(validated.ParsedIds).ToAction();
     }
 
     /// <summary>
@@ -177,13 +177,26 @@ public class SamplesController(IValidator validator) : ControllerBase
         var validated = await validator.ValidateAsync<CreateProductRequest, ValidatedCreateProductRequest>(request);
 
         return validated.HasFailed
-            ? validated.Failures.ToResponse().ToActionDto()
-            : HttpStatusCode.Created.ToSuccessResponse(new
+            ? validated.Failures.ToResponse().ToAction()
+            : ResponseFactory.Ok(new
             {
                 validated.Name,
                 Price = validated.ParsedPrice,
                 Category = validated.ParsedCategory.ToString(),
                 validated.Sku
-            }).ToActionDto();
+            }, HttpStatusCode.Created).ToAction();
+    }
+
+    [HttpPost("examples/18")]
+    [Produces("application/protobuf")]
+    public IActionResult GetExample18([FromBody] SampleModel sample)
+    {
+        var response = ModelState.IsValid
+            ? ResponseFactory.Ok(sample)
+            : ModelState.ToResponse<SampleModel>();
+
+        Response.StatusCode = (int)response.Status;
+        return File(response.WithExtra(SampleResponseMapping.IsExampleKey, true).ToProtobuf().ToByteArray(),
+            "application/protobuf");
     }
 }

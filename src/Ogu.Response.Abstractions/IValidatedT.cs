@@ -10,7 +10,7 @@ namespace Ogu.Response.Abstractions
         /// <summary>
         /// Gets the list of validation failures.
         /// </summary>
-        List<IValidationFailure> Failures { get; }
+        IReadOnlyList<ValidationFailure> Failures { get; }
 
         /// <summary>
         /// Gets a value indicating whether the validation has failed.

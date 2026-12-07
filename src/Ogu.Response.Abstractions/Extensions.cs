@@ -1,5 +1,5 @@
 ﻿using System;
-using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Reflection;
 
@@ -7,93 +7,93 @@ namespace Ogu.Response.Abstractions
 {
     public static class Extensions
     {
-        private static readonly Lazy<ConcurrentDictionary<Type, ConcurrentDictionary<string, TitleAttribute>>> LazyEnumTypeToEnumNameToTitleAttribute = new Lazy<ConcurrentDictionary<Type, ConcurrentDictionary<string, TitleAttribute>>>(() => new ConcurrentDictionary<Type, ConcurrentDictionary<string, TitleAttribute>>());
-
-        private static readonly Lazy<ConcurrentDictionary<Type, ConcurrentDictionary<string, DescriptionAttribute>>> LazyEnumTypeToEnumNameToDescriptionAttribute = new Lazy<ConcurrentDictionary<Type, ConcurrentDictionary<string, DescriptionAttribute>>>(() => new ConcurrentDictionary<Type, ConcurrentDictionary<string, DescriptionAttribute>>());
-
-        private static readonly Lazy<ConcurrentDictionary<Type, ConcurrentDictionary<string, TracesAttribute>>> LazyEnumTypeToEnumNameToTracesAttribute = new Lazy<ConcurrentDictionary<Type, ConcurrentDictionary<string, TracesAttribute>>>();
-
-        private static readonly Lazy<ConcurrentDictionary<Type, ConcurrentDictionary<string, HelpLinkAttribute>>> LazyEnumTypeToEnumNameToHelpLinkAttribute = new Lazy<ConcurrentDictionary<Type, ConcurrentDictionary<string, HelpLinkAttribute>>>(() => new ConcurrentDictionary<Type, ConcurrentDictionary<string, HelpLinkAttribute>>());
-
-        private static readonly Lazy<ConcurrentDictionary<Type, ConcurrentDictionary<string, object>>> LazyEnumTypeToEnumNameToEnumValue = new Lazy<ConcurrentDictionary<Type, ConcurrentDictionary<string, object>>>(() => new ConcurrentDictionary<Type, ConcurrentDictionary<string, object>>());
-
-        private static readonly Lazy<ConcurrentDictionary<Type, ConcurrentDictionary<string, ErrorAttribute>>> LazyEnumTypeToEnumNameToErrorAttribute = new Lazy<ConcurrentDictionary<Type, ConcurrentDictionary<string, ErrorAttribute>>>(() => new ConcurrentDictionary<Type, ConcurrentDictionary<string, ErrorAttribute>>());
-
-        public static object GetValue<TEnum>(TEnum @enum, Type enumType, string enumName) where TEnum : struct, Enum
+        public static TAttribute GetAttribute<TEnum, TAttribute>(string enumName)
+            where TEnum : struct, Enum
+            where TAttribute : Attribute
         {
-            var enumTypeToEnumNameToEnumValue = LazyEnumTypeToEnumNameToEnumValue.Value;
-
-            if (!enumTypeToEnumNameToEnumValue.TryGetValue(enumType, out var enumNameToEnumValue))
-            {
-                enumNameToEnumValue = new ConcurrentDictionary<string, object>();
-                enumTypeToEnumNameToEnumValue[enumType] = enumNameToEnumValue;
-            }
-
-            if (enumNameToEnumValue.TryGetValue(enumName, out var enumValue))
-            {
-                return enumValue;
-            }
-
-            try
-            {
-                enumValue = Convert.ChangeType(@enum, Enum.GetUnderlyingType(enumType));
-            }
-            catch (ArgumentException)
-            {
-                enumTypeToEnumNameToEnumValue.TryRemove(enumType, out _);
-                throw;
-            }
-
-            enumNameToEnumValue[enumName] = enumValue;
-
-            return enumValue;
+            return EnumAttributeCache<TEnum, TAttribute>.Attributes
+                .TryGetValue(enumName, out var attribute)
+                ? attribute
+                : null;
         }
 
-        public static string GetTitleFromEnum(Type enumType, string enumName)
+        public static object GetValue<TEnum>(TEnum value)
+            where TEnum : struct, Enum
         {
-            return GetAttributeFromEnum(LazyEnumTypeToEnumNameToTitleAttribute, enumType, enumName)?.Title;
+            return EnumValueCache<TEnum>.Values.TryGetValue(value, out var result)
+                ? result
+                : Convert.ChangeType(value, EnumValueCache<TEnum>.UnderlyingType);
         }
 
-        public static string GetDescriptionFromEnum(Type enumType, string enumName)
+        public static string GetTitleFromEnum<TEnum>(string enumName) where TEnum : struct, Enum
         {
-            return GetAttributeFromEnum(LazyEnumTypeToEnumNameToDescriptionAttribute, enumType, enumName)?.Description;
+            return GetAttribute<TEnum, TitleAttribute>(enumName)?.Title;
         }
 
-        public static string GetTracesFromEnum(Type enumType, string enumName)
+        public static string GetDescriptionFromEnum<TEnum>(string enumName) where TEnum : struct, Enum
         {
-            return GetAttributeFromEnum(LazyEnumTypeToEnumNameToTracesAttribute, enumType, enumName)?.Traces;
+            return GetAttribute<TEnum, DescriptionAttribute>(enumName)?.Description;
         }
 
-        public static string GetHelpLinkFromEnum(Type enumType, string enumName)
+        public static string GetTracesFromEnum<TEnum>(string enumName) where TEnum : struct, Enum
         {
-            return GetAttributeFromEnum(LazyEnumTypeToEnumNameToHelpLinkAttribute, enumType, enumName)?.HelpLink;
+            return GetAttribute<TEnum, TracesAttribute>(enumName)?.Traces;
         }
 
-        public static ErrorAttribute GetErrorAttributeFromEnum(Type enumType, string enumName)
+        public static string GetHelpLinkFromEnum<TEnum>(string enumName) where TEnum : struct, Enum
         {
-            return GetAttributeFromEnum(LazyEnumTypeToEnumNameToErrorAttribute, enumType, enumName);
+            return GetAttribute<TEnum, HelpLinkAttribute>(enumName)?.HelpLink;
         }
 
-        private static T GetAttributeFromEnum<T>(Lazy<ConcurrentDictionary<Type, ConcurrentDictionary<string, T>>> lazyEnumTypeToEnumNameToT, Type enumType, string enumName) where T : Attribute
+        public static ErrorAttribute GetErrorAttributeFromEnum<TEnum>(string enumName) where TEnum : struct, Enum
         {
-            var enumTypeToEnumNameToT = lazyEnumTypeToEnumNameToT.Value;
+            return GetAttribute<TEnum, ErrorAttribute>(enumName);
+        }
 
-            if (!enumTypeToEnumNameToT.TryGetValue(enumType, out var enumNameToT))
+        private static class EnumValueCache<TEnum>
+            where TEnum : struct, Enum
+        {
+            internal static readonly Type UnderlyingType =
+                Enum.GetUnderlyingType(typeof(TEnum));
+
+            internal static readonly Dictionary<TEnum, object> Values = CreateCache();
+
+            private static Dictionary<TEnum, object> CreateCache()
             {
-                enumNameToT = new ConcurrentDictionary<string, T>();
-                enumTypeToEnumNameToT[enumType] = enumNameToT;
-            }
+                var values = Enum.GetValues(typeof(TEnum));
+                var dictionary = new Dictionary<TEnum, object>(values.Length);
 
-            if (enumNameToT.TryGetValue(enumName, out var t))
+                foreach (var value in values)
+                {
+                    dictionary[(TEnum)value] = Convert.ChangeType(value, UnderlyingType);
+                }
+
+                return dictionary;
+            }
+        }
+
+        private static class EnumAttributeCache<TEnum, TAttribute>
+            where TEnum : struct, Enum
+            where TAttribute : Attribute
+        {
+            internal static readonly Dictionary<string, TAttribute> Attributes = CreateCache();
+
+            private static Dictionary<string, TAttribute> CreateCache()
             {
-                return t;
+                var fields = typeof(TEnum).GetFields(
+                    BindingFlags.Public | BindingFlags.Static);
+
+                var dictionary = new Dictionary<string, TAttribute>(
+                    fields.Length,
+                    StringComparer.Ordinal);
+
+                foreach (var field in fields)
+                {
+                    dictionary[field.Name] = field.GetCustomAttribute<TAttribute>();
+                }
+
+                return dictionary;
             }
-
-            t = enumType.GetField(enumName)?.GetCustomAttribute<T>();
-
-            enumNameToT[enumName] = t;
-
-            return t;
         }
     }
 }

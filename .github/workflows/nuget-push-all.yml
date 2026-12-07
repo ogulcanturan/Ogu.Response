@@ -1,4 +1,4 @@
-name: NuGet Push All
+﻿name: NuGet Push All
 run-name: NuGet Push All - ${{ github.event.inputs.project_name }} v${{ github.event.inputs.version_number }}
 
 on:
@@ -7,7 +7,7 @@ on:
       version_number:
         description: 'Version number of the package'
         required: true
-        default: '1.0.0'
+        default: '4.0.0'
 
 jobs:
   build:

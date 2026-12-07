@@ -8,113 +8,118 @@ namespace Ogu.Response
 {
     public static class ResponseTExtensions
     {
-        /// <summary>
-        /// Converts an <see cref="IResponse"/> to a strongly typed <see cref="IResponse{TData}"/> response.
-        /// </summary>
-        /// <typeparam name="TData">The target type of the response's data.</typeparam>
-        /// <param name="response">The <see cref="IResponse"/> to convert.</param>
-        /// <returns>
-        /// A new <see cref="IResponse{TData}"/> instance with data cast to the specified type <typeparamref name="TData"/>,
-        /// including the original response's status, extras, errors, and serialization settings.
-        /// </returns>
-        /// <remarks>
-        ///  If the response is successful and data in <paramref name="response"/> cannot be cast to the specified type <typeparamref name="TData"/>,
-        ///  an <see cref="InvalidCastException"/> or <see cref="FormatException"/> may be thrown.
-        /// </remarks>
-        /// <exception cref="InvalidCastException">
-        /// Thrown if the data in <paramref name="response"/> is not compatible with <typeparamref name="TData" />.
-        /// </exception>
-        /// <exception cref="FormatException">
-        /// Thrown if the data in <paramref name="response"/> is not compatible with <typeparamref name="TData" />.
-        /// </exception>
+        /// <summary>Converts a response to an <see cref="IResponse{TData}"/>.</summary>
+        /// <typeparam name="TData">The target type of the response data.</typeparam>
+        /// <param name="response">The response to convert.</param>
+        /// <returns>A typed response that preserves the original outcome, HTTP status, errors, and extras.</returns>
+        /// <remarks>A response without a payload uses the default value of <typeparamref name="TData"/>.</remarks>
+        /// <exception cref="InvalidCastException">The payload cannot be converted to <typeparamref name="TData"/>.</exception>
+        /// <exception cref="FormatException">The payload has an invalid format for <typeparamref name="TData"/>.</exception>
         public static IResponse<TData> ToResponseOf<TData>(this IResponse response)
         {
-            TData data;
+            if (response is Response<TData> typedResponse)
+            {
+                return typedResponse;
+            }
 
-            switch (response.Data)
+            var value = response.Data;
+            TData data;
+            switch (value)
             {
                 case null:
-                    data = default(TData);
+                case NoData _:
+                    data = default;
                     break;
-                case TData tData:
-                    data = tData;
+                case TData typedData:
+                    data = typedData;
                     break;
                 default:
-                    data = (TData)Convert.ChangeType(response.Data, typeof(TData));
+                    data = (TData)Convert.ChangeType(value, typeof(TData));
                     break;
             }
 
-            return new Response<TData>(data, response.Success, response.Status, response.Extras, response.Errors);
+            return new Response<TData>(data, response.Success, response.Status, extras: response.Extras, errors: response.Errors);
+        }
+
+        /// <summary>Creates a failed response with a default payload and the source status, errors, and metadata.</summary>
+        public static Response<TData> ToFailureOf<TData>(this IResponse response)
+        {
+            return new Response<TData>(default, false, response.Status, extras: response.Extras, errors: response.Errors);
         }
 
         public static IResponse<TData> ToSuccessResponseOf<TData>(this HttpStatusCode status, TData data)
         {
-            return new Response<TData>(data, success: true, status, null, null);
+            return Response.Ok(data, status);
         }
 
         public static IResponse<TData> ToSuccessResponseOf<TData>(this HttpStatusCode status)
         {
-            return new Response<TData>(data: default, true, status, null, null);
+            return status.ToSuccessResponseOf<TData>(default);
         }
 
         public static IResponse<TData> ToFailureResponseOf<TData>(this HttpStatusCode status)
         {
-            return Response<TData>.Failure(status, null);
+            return Response.Fail<TData>(status);
         }
 
-        public static IResponse<TData> ToFailureResponseOf<TData>(this HttpStatusCode status, IError error)
+        public static IResponse<TData> ToFailureResponseOf<TData>(this HttpStatusCode status, Error error)
         {
-            return Response<TData>.Failure(status, new List<IError> { error });
+            return Response.Fail<TData>(status, error);
         }
 
-        public static IResponse<TData> ToFailureResponseOf<TData>(this HttpStatusCode status, List<IError> errors)
+        public static IResponse<TData> ToFailureResponseOf<TData>(this HttpStatusCode status, IReadOnlyList<Error> errors)
         {
-            return Response<TData>.Failure(status, errors);
+            return Response.Fail<TData>(status, errors);
         }
 
-        public static IResponse<TData> ToFailureResponseOf<TData>(this HttpStatusCode status, IValidationFailure failure)
+        public static IResponse<TData> ToFailureResponseOf<TData>(this HttpStatusCode status, ValidationFailure failure)
         {
-            return Response<TData>.Failure(status, new List<IError> { new Error(failure) });
+            return status.ToFailureResponseOf<TData>(Error.Validation(failure));
         }
 
-        public static IResponse<TData> ToFailureResponseOf<TData>(this HttpStatusCode status, List<IValidationFailure> failures)
+        public static IResponse<TData> ToFailureResponseOf<TData>(this HttpStatusCode status, IReadOnlyList<ValidationFailure> failures)
         {
-            return Response<TData>.Failure(status, new List<IError> { new Error(failures) });
+            return status.ToFailureResponseOf<TData>(Error.Validation(failures));
         }
 
         public static IResponse<TData> ToFailureResponseOf<TData, TEnum>(this HttpStatusCode status, TEnum @enum) where TEnum : struct, Enum
         {
-            return Response<TData>.Failure(status, new List<IError> { @enum.ToError() });
+            return status.ToFailureResponseOf<TData>(@enum.ToError());
         }
 
         public static IResponse<TData> ToFailureResponseOf<TData, TEnum>(this HttpStatusCode status, IEnumerable<TEnum> enums) where TEnum : struct, Enum
         {
-            return Response<TData>.Failure(status, enums.Select(e => e.ToError()).ToList());
+            return status.ToFailureResponseOf<TData>(enums.Select(value => value.ToError()).ToArray());
         }
 
         public static IResponse<TData> ToFailureResponseOf<TData>(this HttpStatusCode status, Exception exception, ExceptionTraceLevel traceLevel = ExceptionTraceLevel.Basic)
         {
-            return Response<TData>.Failure(status, new List<IError> { new Error(exception, traceLevel) });
+            return status.ToFailureResponseOf<TData>(exception.ToError(traceLevel));
         }
 
         public static IResponse<TData> ToFailureResponseOf<TData>(this HttpStatusCode status, IEnumerable<Exception> exceptions, ExceptionTraceLevel traceLevel = ExceptionTraceLevel.Basic)
         {
-            return Response<TData>.Failure(status, exceptions.Select(e => (IError)new Error(e, traceLevel)).ToList());
+            return status.ToFailureResponseOf<TData>(exceptions.Select(exception => exception.ToError(traceLevel)).ToArray());
         }
 
         public static IResponse<TData> ToFailureResponseOf<TData>(this HttpStatusCode status, string error)
         {
-            return Response<TData>.Failure(status, new List<IError> { new Error(error) });
+            return status.ToFailureResponseOf<TData>(Error.Create(error));
         }
 
         public static IResponse<TData> ToFailureResponse<TData>(this HttpStatusCode status, string title, string description)
         {
-            return Response<TData>.Failure(status, new List<IError> { new Error(title, description) });
+            return status.ToFailureResponseOf<TData>(title, description);
+        }
+
+        public static IResponse<TData> ToFailureResponseOf<TData>(this HttpStatusCode status, string title, string description)
+        {
+            return status.ToFailureResponseOf<TData>(new Error(title, description));
         }
 
         public static IResponse<TData> ToFailureResponseOf<TData>(this HttpStatusCode status, IEnumerable<string> errors)
         {
-            return Response<TData>.Failure(status, errors.Select(e => (IError)new Error(e)).ToList());
+            return status.ToFailureResponseOf<TData>(errors.Select(Error.Create).ToArray());
         }
     }
 }

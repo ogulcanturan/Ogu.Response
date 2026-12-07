@@ -10,7 +10,7 @@ namespace Ogu.Response.Abstractions
     /// </summary>
     public class ValidationRule : IValidationRule, IValidationStore
     {
-        private readonly Func<IValidationFailure> _createFailure;
+        private readonly Func<ValidationFailure> _createFailure;
         private readonly Func<IValidationStore, bool> _syncCondition;
         private readonly Func<IValidationStore, CancellationToken,
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
@@ -22,7 +22,7 @@ namespace Ogu.Response.Abstractions
 
         private bool? _hasFailed;
         private object _storedValue;
-        private IValidationFailure _failure;
+        private ValidationFailure _failure;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ValidationRule"/> class with a synchronous condition.
@@ -33,7 +33,7 @@ namespace Ogu.Response.Abstractions
         /// This function determines if the rule has failed validation.
         /// </param>
         /// <remarks>Validation <c>passes</c> when the <c>condition</c> returns <c>true</c>; otherwise, <c>false</c>.</remarks>
-        public ValidationRule(IValidationFailure failure, Func<bool> condition)
+        public ValidationRule(ValidationFailure failure, Func<bool> condition)
         {
             _failure = failure;
             _syncCondition = v => condition();
@@ -51,7 +51,7 @@ namespace Ogu.Response.Abstractions
         /// This function determines if the rule has failed validation.
         /// </param>
         /// <remarks>Validation <c>passes</c> when the <c>condition</c> returns <c>true</c>; otherwise, <c>false</c>.</remarks>
-        public ValidationRule(IValidationFailure failure, Func<IValidationStore, bool> condition)
+        public ValidationRule(ValidationFailure failure, Func<IValidationStore, bool> condition)
         {
             _failure = failure;
             _syncCondition = condition;
@@ -66,7 +66,7 @@ namespace Ogu.Response.Abstractions
         /// This function determines if the rule has failed validation.
         /// </param>
         /// <remarks>Validation <c>passes</c> when the <c>condition</c> returns <c>true</c>; otherwise, <c>false</c>.</remarks>
-        public ValidationRule(IValidationFailure failure, Func<
+        public ValidationRule(ValidationFailure failure, Func<
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
             ValueTask
 #else
@@ -87,7 +87,7 @@ namespace Ogu.Response.Abstractions
         /// This function determines if the rule has failed validation.
         /// </param>
         /// <remarks>Validation <c>passes</c> when the <c>condition</c> returns <c>true</c>; otherwise, <c>false</c>.</remarks>
-        public ValidationRule(IValidationFailure failure, Func<CancellationToken,
+        public ValidationRule(ValidationFailure failure, Func<CancellationToken,
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
             ValueTask
 #else
@@ -109,7 +109,7 @@ namespace Ogu.Response.Abstractions
         /// This function determines if the rule has failed validation.
         /// </param>
         /// <remarks>Validation <c>passes</c> when the <c>condition</c> returns <c>true</c>; otherwise, <c>false</c>.</remarks>
-        public ValidationRule(IValidationFailure failure, Func<IValidationStore,
+        public ValidationRule(ValidationFailure failure, Func<IValidationStore,
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
             ValueTask
 #else
@@ -131,7 +131,7 @@ namespace Ogu.Response.Abstractions
         /// This function determines if the rule has failed validation.
         /// </param>
         /// <remarks>Validation <c>passes</c> when the <c>condition</c> returns <c>true</c>; otherwise, <c>false</c>.</remarks>
-        public ValidationRule(IValidationFailure failure, Func<IValidationStore, CancellationToken,
+        public ValidationRule(ValidationFailure failure, Func<IValidationStore, CancellationToken,
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
             ValueTask
 #else
@@ -152,7 +152,7 @@ namespace Ogu.Response.Abstractions
         /// This function determines if the rule has failed validation.
         /// </param>
         /// <remarks>Validation <c>passes</c> when the <c>condition</c> returns <c>true</c>; otherwise, <c>false</c>.</remarks>
-        public ValidationRule(Func<IValidationFailure> createFailure, Func<bool> condition)
+        public ValidationRule(Func<ValidationFailure> createFailure, Func<bool> condition)
         {
             _createFailure = createFailure;
             _syncCondition = v => condition();
@@ -170,7 +170,7 @@ namespace Ogu.Response.Abstractions
         /// This function determines if the rule has failed validation.
         /// </param>
         /// <remarks>Validation <c>passes</c> when the <c>condition</c> returns <c>true</c>; otherwise, <c>false</c>.</remarks>
-        public ValidationRule(Func<IValidationFailure> createFailure, Func<IValidationStore, bool> condition)
+        public ValidationRule(Func<ValidationFailure> createFailure, Func<IValidationStore, bool> condition)
         {
             _createFailure = createFailure;
             _syncCondition = condition;
@@ -185,7 +185,7 @@ namespace Ogu.Response.Abstractions
         /// This function determines if the rule has failed validation.
         /// </param>
         /// <remarks>Validation <c>passes</c> when the <c>condition</c> returns <c>true</c>; otherwise, <c>false</c>.</remarks>
-        public ValidationRule(Func<IValidationFailure> createFailure, Func<
+        public ValidationRule(Func<ValidationFailure> createFailure, Func<
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
             ValueTask
 #else
@@ -206,7 +206,7 @@ namespace Ogu.Response.Abstractions
         /// This function determines if the rule has failed validation.
         /// </param>
         /// <remarks>Validation <c>passes</c> when the <c>condition</c> returns <c>true</c>; otherwise, <c>false</c>.</remarks>
-        public ValidationRule(Func<IValidationFailure> createFailure, Func<CancellationToken,
+        public ValidationRule(Func<ValidationFailure> createFailure, Func<CancellationToken,
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
             ValueTask
 #else
@@ -228,7 +228,7 @@ namespace Ogu.Response.Abstractions
         /// This function determines if the rule has failed validation.
         /// </param>
         /// <remarks>Validation <c>passes</c> when the <c>condition</c> returns <c>true</c>; otherwise, <c>false</c>.</remarks>
-        public ValidationRule(Func<IValidationFailure> createFailure, Func<IValidationStore,
+        public ValidationRule(Func<ValidationFailure> createFailure, Func<IValidationStore,
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
             ValueTask
 #else
@@ -250,7 +250,7 @@ namespace Ogu.Response.Abstractions
         /// This function determines if the rule has failed validation.
         /// </param>
         /// <remarks>Validation <c>passes</c> when the <c>condition</c> returns <c>true</c>; otherwise, <c>false</c>.</remarks>
-        public ValidationRule(Func<IValidationFailure> createFailure, Func<IValidationStore, CancellationToken,
+        public ValidationRule(Func<ValidationFailure> createFailure, Func<IValidationStore, CancellationToken,
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
             ValueTask
 #else
@@ -262,7 +262,7 @@ namespace Ogu.Response.Abstractions
             _asyncCondition = condition;
         }
 
-        public IValidationFailure Failure => _failure ?? (_failure = _createFailure?.Invoke());
+        public ValidationFailure Failure => _failure ?? (_failure = _createFailure?.Invoke());
 
         public bool IsFailed()
         {

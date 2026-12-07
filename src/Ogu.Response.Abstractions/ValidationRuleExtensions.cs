@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,10 +17,9 @@ namespace Ogu.Response.Abstractions
         /// </summary>
         /// <param name="rules">The set of validation rules to check.</param>
         /// <returns>
-        /// A task representing the asynchronous operation, with a result of the first <see cref="IValidationFailure"/> 
-        /// if any condition fails; otherwise, <c>null</c> if all conditions pass.
+        /// The first <see cref="ValidationFailure"/> if any condition fails, or <c>null</c> if all conditions pass.
         /// </returns>
-        public static IValidationFailure ValidateFirstOrDefault(this IEnumerable<ValidationRule> rules)
+        public static ValidationFailure ValidateFirstOrDefault(this IEnumerable<ValidationRule> rules)
         {
             return rules.FirstOrDefault(rule => rule.IsFailed())?.Failure;
         }
@@ -30,8 +30,7 @@ namespace Ogu.Response.Abstractions
         /// <param name="rules">The set of validation rules to check.</param>
         /// <param name="cancellationToken">A <see cref="CancellationToken" /> that can be used to cancel the operation.</param>
         /// <returns>
-        /// A task representing the asynchronous operation, with a result of the first <see cref="IValidationFailure"/> 
-        /// if any condition fails; otherwise, <c>null</c> if all conditions pass.
+        /// The first <see cref="ValidationFailure"/> if any condition fails, or <c>null</c> if all conditions pass.
         /// </returns>
         public static async
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
@@ -39,7 +38,7 @@ namespace Ogu.Response.Abstractions
 #else
             Task
 #endif
-            <IValidationFailure> ValidateFirstOrDefaultAsync(this IEnumerable<ValidationRule> rules, CancellationToken cancellationToken = default)
+            <ValidationFailure> ValidateFirstOrDefaultAsync(this IEnumerable<ValidationRule> rules, CancellationToken cancellationToken = default)
         {
             foreach (var rule in rules)
             {
@@ -58,22 +57,22 @@ namespace Ogu.Response.Abstractions
         /// </summary>
         /// <param name="rules">The set of validation rules to check.</param>
         /// <returns>
-        /// A list of <see cref="IValidationFailure"/> objects representing validation failures,
+        /// A list of <see cref="ValidationFailure"/> objects representing validation failures,
         /// if any conditions fail.
         /// </returns>
-        public static List<IValidationFailure> ValidateAll(this IEnumerable<ValidationRule> rules)
+        public static IReadOnlyList<ValidationFailure> ValidateAll(this IEnumerable<ValidationRule> rules)
         {
-            var failures = new List<IValidationFailure>();
+            List<ValidationFailure> failures = null;
 
             foreach (var rule in rules)
             {
                 if (rule.IsFailed())
                 {
-                    failures.Add(rule.Failure);
+                    (failures ?? (failures = new List<ValidationFailure>())).Add(rule.Failure);
                 }
             }
 
-            return failures;
+            return failures ?? (IReadOnlyList<ValidationFailure>)Array.Empty<ValidationFailure>();
         }
 
         /// <summary>
@@ -83,7 +82,7 @@ namespace Ogu.Response.Abstractions
         /// <param name="cancellationToken">A <see cref="CancellationToken" /> that can be used to cancel the operation.</param>
         /// <returns>
         /// A task representing the asynchronous validation operation, with a result of a list of 
-        /// <see cref="IValidationFailure"/> objects representing validation failures if any conditions fail.
+        /// <see cref="ValidationFailure"/> objects representing validation failures if any conditions fail.
         /// </returns>
         public static async
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
@@ -91,17 +90,17 @@ namespace Ogu.Response.Abstractions
 #else
             Task
 #endif
-            <List<IValidationFailure>> ValidateAllAsync(this IEnumerable<ValidationRule> rules, CancellationToken cancellationToken = default)
+            <IReadOnlyList<ValidationFailure>> ValidateAllAsync(this IEnumerable<ValidationRule> rules, CancellationToken cancellationToken = default)
         {
-            var result = await Task.WhenAll(rules.Select(async rule => new
+            var result = await Task.WhenAll(rules.Select(async rule =>
             {
-                IsFailed = await rule.IsFailedAsync(cancellationToken),
-                rule.Failure
+                var isFailed = await rule.IsFailedAsync(cancellationToken);
+                return new { IsFailed = isFailed, Failure = isFailed ? rule.Failure : null };
             }));
 
             return result.Where(r => r.IsFailed)
                 .Select(r => r.Failure)
-                .ToList();
+                .ToArray();
         }
     }
 }

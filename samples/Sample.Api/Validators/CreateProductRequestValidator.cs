@@ -1,4 +1,4 @@
-using Ogu.Response;
+﻿using Ogu.Response;
 using Ogu.Response.Abstractions;
 using Sample.Api.Models.Requests;
 using Sample.Api.Models.ValidatedRequests;

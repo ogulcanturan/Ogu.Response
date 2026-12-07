@@ -6,6 +6,28 @@ namespace Unit.Tests.Response.Abstractions;
 public class ValidatedTests
 {
     [Fact]
+    public void AddFailureAccumulatesFailuresBeforeTheErrorTakesASnapshot()
+    {
+        var input = new Implementation(null);
+        var empty = input.Failures;
+        var first = new ValidationFailure("StartTime", "Start time is invalid");
+        var second = new ValidationFailure("EndTime", "End time overlaps the next shift");
+
+        Assert.Same(Array.Empty<ValidationFailure>(), empty);
+        input.AddFailure(first);
+        var view = input.Failures;
+        var error = Error.Validation(view);
+        input.AddFailure(second);
+
+        Assert.Empty(empty);
+        Assert.True(input.HasFailed);
+        Assert.Same(view, input.Failures);
+        Assert.Equal(new[] { first, second }, view);
+        Assert.Same(first, Assert.Single(error.ValidationFailures));
+        Assert.Throws<NotSupportedException>(() => ((IList<ValidationFailure>)view).Clear());
+    }
+
+    [Fact]
     public void Constructor_WhenCalled_WithValidationFailures_InitializesCorrectly()
     {
         var implementation = new Implementation(
@@ -35,7 +57,7 @@ public class ValidatedTests
     [Fact]
     public void Constructor_WhenCalled_WithNullValidationFailures_InitializesCorrectly()
     {
-        List<IValidationFailure>? failures = null;
+        IReadOnlyList<ValidationFailure>? failures = null;
 
         var implementation = new Implementation(failures);
 
@@ -45,5 +67,5 @@ public class ValidatedTests
         Assert.False(implementation.HasFailed);
     }
 
-    private class Implementation(List<IValidationFailure>? failures) : Validated(failures);
+    private class Implementation(IReadOnlyList<ValidationFailure>? failures) : Validated(failures);
 }

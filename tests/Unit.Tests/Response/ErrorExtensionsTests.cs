@@ -55,7 +55,7 @@ public class ErrorExtensionsTests
         // Assert
         Assert.NotNull(error);
         Assert.Equal(string.Empty, error.Title);
-        Assert.Equal("Third Title", Extensions.GetTitleFromEnum(typeof(Sample), nameof(Sample.Third)));
+        Assert.Equal("Third Title", Extensions.GetTitleFromEnum<Sample>(sample.ToString()));
         Assert.Null(error.Description);
         Assert.Null(error.Traces);
         Assert.Null(error.HelpLink);
@@ -99,7 +99,7 @@ public class ErrorExtensionsTests
     [Fact]
     public void ToException_WithEmptyList_ShouldReturnNullException()
     {
-        IError[] error = [];
+        Error[] error = [];
 
         // Act
         var exception = ErrorExtensions.ToException(error);
@@ -186,29 +186,25 @@ public class ErrorExtensionsTests
 
     public static IEnumerable<Exception> ExtractLeafExceptions(Exception exception)
     {
-        while (true)
+        while (exception is not AggregateException &&
+               exception.InnerException is { } innerException)
         {
-            if (exception is AggregateException aggregate)
+            exception = innerException;
+        }
+
+        if (exception is AggregateException { InnerExceptions.Count: > 0 } aggregate)
+        {
+            foreach (var inner in aggregate.InnerExceptions)
             {
-                foreach (var inner in aggregate.InnerExceptions)
+                foreach (var ex in ExtractLeafExceptions(inner))
                 {
-                    foreach (var ex in ExtractLeafExceptions(inner))
-                    {
-                        yield return ex;
-                    }
+                    yield return ex;
                 }
             }
-            else if (exception.InnerException is not null)
-            {
-                exception = exception.InnerException;
-                continue;
-            }
-            else
-            {
-                yield return exception;
-            }
-
-            break;
+        }
+        else
+        {
+            yield return exception;
         }
     }
 }

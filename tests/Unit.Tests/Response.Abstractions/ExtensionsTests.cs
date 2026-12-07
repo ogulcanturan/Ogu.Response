@@ -8,29 +8,55 @@ public class ExtensionsTests
     [Fact]
     public void GetValue_WithCorrectEnumType_ShouldReturnEnumValue()
     {
-        var enumType = typeof(Sample);
         const Sample sample = Sample.Second;
 
         // Act
-        var value = Extensions.GetValue(sample, enumType, sample.ToString());
+        var value = Extensions.GetValue(sample);
 
         // Assert
         Assert.NotEqual(66, value);
         Assert.Equal((short)66, value);
     }
 
-    [Fact]
-    public void GetValue_WithInvalidEnumType_ShouldThrowAnException()
+    [Theory]
+    [InlineData((short)-1)]
+    [InlineData((short)0)]
+    [InlineData((short)123)]
+    public void GetValue_WithUndefinedEnumValue_ShouldReturnUnderlyingValue(short expected)
     {
-        var enumType = typeof(ExtensionsTests);
-        const Sample sample = Sample.Second;
+        var sample = (Sample)expected;
 
         // Act
-        var exception = Record.Exception(() => Extensions.GetValue(sample, enumType, sample.ToString()));
+        var value = Extensions.GetValue(sample);
 
         // Assert
-        Assert.NotNull(exception);
-        Assert.IsType<ArgumentException>(exception);
+        Assert.Equal(expected, Assert.IsType<short>(value));
+    }
+
+    [Fact]
+    public void GetValue_WithCombinedFlags_ShouldReturnUnderlyingValue()
+    {
+        const SampleFlags sample = SampleFlags.First | SampleFlags.Second;
+
+        // Act
+        var value = Extensions.GetValue(sample);
+
+        // Assert
+        Assert.Equal(3L, Assert.IsType<long>(value));
+    }
+
+    [Theory]
+    [InlineData(ulong.MaxValue)]
+    [InlineData(ulong.MaxValue - 1)]
+    public void GetValue_WithUnsignedEnum_ShouldReturnUnderlyingValue(ulong expected)
+    {
+        var sample = (UnsignedSample)expected;
+
+        // Act
+        var value = Extensions.GetValue(sample);
+
+        // Assert
+        Assert.Equal(expected, Assert.IsType<ulong>(value));
     }
 
     [Fact]
@@ -39,7 +65,7 @@ public class ExtensionsTests
         const Sample sample = Sample.First;
 
         // Act
-        var title = Extensions.GetTitleFromEnum(typeof(Sample), sample.ToString());
+        var title = Extensions.GetTitleFromEnum<Sample>(sample.ToString());
 
         // Assert
         Assert.NotNull(title);
@@ -52,7 +78,7 @@ public class ExtensionsTests
         const Sample sample = Sample.Second;
 
         // Act
-        var title = Extensions.GetTitleFromEnum(typeof(Sample), sample.ToString());
+        var title = Extensions.GetTitleFromEnum<Sample>(sample.ToString());
 
         // Assert
         Assert.Null(title);
@@ -64,7 +90,7 @@ public class ExtensionsTests
         const Sample sample = Sample.First;
 
         // Act
-        var description = Extensions.GetDescriptionFromEnum(typeof(Sample), sample.ToString());
+        var description = Extensions.GetDescriptionFromEnum<Sample>(sample.ToString());
 
         // Assert
         Assert.NotNull(description);
@@ -77,7 +103,7 @@ public class ExtensionsTests
         const Sample sample = Sample.Second;
 
         // Act
-        var description = Extensions.GetDescriptionFromEnum(typeof(Sample), sample.ToString());
+        var description = Extensions.GetDescriptionFromEnum<Sample>(sample.ToString());
 
         // Assert
         Assert.Null(description);
@@ -89,7 +115,7 @@ public class ExtensionsTests
         const Sample sample = Sample.First;
 
         // Act
-        var traces = Extensions.GetTracesFromEnum(typeof(Sample), sample.ToString());
+        var traces = Extensions.GetTracesFromEnum<Sample>(sample.ToString());
 
         Assert.NotNull(traces);
         Assert.Equal("First Traces", traces);
@@ -101,7 +127,7 @@ public class ExtensionsTests
         const Sample sample = Sample.Second;
 
         // Act
-        var traces = Extensions.GetTracesFromEnum(typeof(Sample), sample.ToString());
+        var traces = Extensions.GetTracesFromEnum<Sample>(sample.ToString());
 
         // Assert
         Assert.Null(traces);
@@ -113,7 +139,7 @@ public class ExtensionsTests
         const Sample sample = Sample.First;
 
         // Act
-        var helpLink = Extensions.GetHelpLinkFromEnum(typeof(Sample), sample.ToString());
+        var helpLink = Extensions.GetHelpLinkFromEnum<Sample>(sample.ToString());
 
         // Assert
         Assert.NotNull(helpLink);
@@ -126,7 +152,7 @@ public class ExtensionsTests
         const Sample sample = Sample.Second;
 
         // Act
-        var helpLink = Extensions.GetHelpLinkFromEnum(typeof(Sample), sample.ToString());
+        var helpLink = Extensions.GetHelpLinkFromEnum<Sample>(sample.ToString());
 
         // Assert
         Assert.Null(helpLink);
@@ -138,7 +164,7 @@ public class ExtensionsTests
         const Sample sample = Sample.Third;
 
         // Act
-        var errorAttribute = Extensions.GetErrorAttributeFromEnum(typeof(Sample), sample.ToString());
+        var errorAttribute = Extensions.GetErrorAttributeFromEnum<Sample>(sample.ToString());
 
         // Assert
         Assert.NotNull(errorAttribute);
@@ -154,10 +180,22 @@ public class ExtensionsTests
         const Sample sample = Sample.Second;
 
         // Act
-        var errorAttribute = Extensions.GetErrorAttributeFromEnum(typeof(Sample), sample.ToString());
+        var errorAttribute = Extensions.GetErrorAttributeFromEnum<Sample>(sample.ToString());
 
         // Assert
         Assert.Null(errorAttribute);
+    }
+
+    [Flags]
+    public enum SampleFlags : long
+    {
+        First = 1,
+        Second = 2
+    }
+
+    public enum UnsignedSample : ulong
+    {
+        Maximum = ulong.MaxValue
     }
 
     public enum Sample : short

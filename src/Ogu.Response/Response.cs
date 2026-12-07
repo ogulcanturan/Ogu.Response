@@ -1,18 +1,54 @@
-﻿using Ogu.Response.Abstractions;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Net;
 
 namespace Ogu.Response
 {
-    public class Response : Response<object>, IResponse
+    public static class Response
     {
-        public Response(object data, bool success, HttpStatusCode status, IDictionary<string, object> extras, List<IError> errors) : base(data, success, status, extras, errors)
+        internal static readonly IReadOnlyDictionary<string, object> EmptyExtras =
+            new ReadOnlyDictionary<string, object>(new Dictionary<string, object>());
+
+        public static Response<TData> Ok<TData>(TData data, HttpStatusCode status = HttpStatusCode.OK)
         {
+            return Response<TData>.Create(data, true, status);
         }
-         
-        public new static Response Failure(HttpStatusCode statusCode, List<IError> errors)
+
+        public static Response<NoData> Empty(HttpStatusCode status = HttpStatusCode.OK)
         {
-            return new Response(null, false, statusCode, null, errors);
+            return Ok(default(NoData), status);
+        }
+
+        public static Response<NoData> Fail(HttpStatusCode status)
+        {
+            return Fail<NoData>(status);
+        }
+
+        public static Response<NoData> Fail(HttpStatusCode status, Error error)
+        {
+            return Fail<NoData>(status, error);
+        }
+
+        public static Response<NoData> Fail(HttpStatusCode status, IReadOnlyList<Error> errors)
+        {
+            return Fail<NoData>(status, errors);
+        }
+
+        public static Response<TData> Fail<TData>(HttpStatusCode status)
+        {
+            return Response<TData>.Create(default, false, status);
+        }
+
+        public static Response<TData> Fail<TData>(HttpStatusCode status, Error error)
+        {
+            return Response<TData>.Fail(status, error);
+        }
+
+        public static Response<TData> Fail<TData>(HttpStatusCode status, IReadOnlyList<Error> errors)
+        {
+            return new Response<TData>(default, false, status, errors: errors);
         }
     }
+
+    public readonly struct NoData { }
 }

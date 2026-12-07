@@ -148,7 +148,7 @@ public class ResponseTExtensionsTests
     [Fact]
     public void ToFailureResponse_WithError_ShouldReturnFailureResponse()
     {
-        var error = new Error("Test Error");
+        var error = Error.Create("Test Error");
 
         // Act
         IResponse<string> response = ResponseTExtensions.ToFailureResponseOf<string>(HttpStatusCode.NotFound, error);
@@ -166,10 +166,10 @@ public class ResponseTExtensionsTests
     [Fact]
     public void ToFailureResponse_WithErrorList_ShouldReturnFailureResponse()
     {
-        List<IError> errors =
+        List<Error> errors =
         [
-            new Error("Err1"),
-            new Error("Err2")
+            Error.Create("Err1"),
+            Error.Create("Err2")
         ];
 
         // Act
@@ -206,7 +206,7 @@ public class ResponseTExtensionsTests
     [Fact]
     public void ToFailureResponse_WithValidationFailureList_ShouldReturnFailureResponse()
     {
-        var validationFailures = new List<IValidationFailure>
+        var validationFailures = new List<ValidationFailure>
         {
             new ValidationFailure("Id", "Id is required."),
             new ValidationFailure("ProductId", "ProductId is required."),

@@ -1,6 +1,5 @@
 ﻿using Ogu.Response.Abstractions;
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -8,34 +7,15 @@ namespace Ogu.Response
 {
     public static class ErrorExtensions
     {
-        private static readonly Lazy<ConcurrentDictionary<Type, ConcurrentDictionary<string, Error>>> LazyEnumTypeToEnumNameToJsonResponseError = new Lazy<ConcurrentDictionary<Type,ConcurrentDictionary<string,Error>>>(() => new ConcurrentDictionary<Type, ConcurrentDictionary<string, Error>>());
-
-        public static IError ToError<TEnum>(this TEnum @enum) where TEnum : struct, Enum
+        public static Error ToError<TEnum>(this TEnum @enum)
+            where TEnum : struct, Enum
         {
-            var enumType = typeof(TEnum);
-            var enumName = @enum.ToString();
-
-            var enumTypeToEnumNameToJsonResponseError = LazyEnumTypeToEnumNameToJsonResponseError.Value;
-
-            var enumNameToJsonResponseError = enumTypeToEnumNameToJsonResponseError.GetOrAdd(enumType, _ => new ConcurrentDictionary<string, Error>());
-
-            if (enumNameToJsonResponseError.TryGetValue(enumName, out var jsonResponseError))
-            {
-                return jsonResponseError;
-            }
-
-            var errorAttribute = Extensions.GetErrorAttributeFromEnum(enumType, enumName);
-
-            jsonResponseError = errorAttribute == null 
-                    ? new Error(Extensions.GetTitleFromEnum(enumType, enumName) ?? ResponseDefaults.ErrorTitles.Error, Extensions.GetDescriptionFromEnum(enumType, enumName) ?? enumName, Extensions.GetTracesFromEnum(enumType, enumName), Extensions.GetValue(@enum, enumType, enumName).ToString(), Extensions.GetHelpLinkFromEnum(enumType, enumName), null, ErrorType.Custom)
-                    : new Error(errorAttribute.Title, errorAttribute.Description, errorAttribute.Traces, Extensions.GetValue(@enum, enumType, enumName).ToString(), errorAttribute.HelpLink, null, ErrorType.Custom);
-
-            enumNameToJsonResponseError[enumName] = jsonResponseError;
-
-            return jsonResponseError;
+            return EnumErrorCache<TEnum>.Errors.TryGetValue(@enum, out var error)
+                ? error
+                : CreateError(@enum);
         }
 
-        public static Exception ToException(this IError error)
+        public static Exception ToException(this Error error)
         {
             var exception = new Exception(error.Description)
             {
@@ -75,19 +55,19 @@ namespace Ogu.Response
         }
 
         /// <summary>
-        /// Converts a list of <see cref="IError"/> instances to a single <see cref="Exception"/>.
+        /// Converts a list of <see cref="Error"/> instances to a single <see cref="Exception"/>.
         /// </summary>
         /// <param name="errors">
-        /// The list of <see cref="IError"/> objects to convert. Each error represents an issue 
+        /// The list of <see cref="Error"/> objects to convert. Each error represents an issue
         /// that can be transformed into an <see cref="Exception"/>.</param>
         /// <returns>
-        /// An <see cref="AggregateException"/> containing exceptions created from each <see cref="IError"/> 
+        /// An <see cref="AggregateException"/> containing exceptions created from each <see cref="Error"/>
         /// if the list contains any errors; otherwise, <c>null</c>.
         /// </returns>
         /// <remarks>
         /// If there are no errors in the provided list, this method returns <c>null</c>.
         /// </remarks>
-        public static Exception ToException(this IReadOnlyList<IError> errors)
+        public static Exception ToException(this IReadOnlyList<Error> errors)
         {
             switch (errors.Count)
             {
@@ -95,6 +75,54 @@ namespace Ogu.Response
                 case 1: return errors[0].ToException();
                 default: return new AggregateException(errors.Select(error => error.ToException()));
             }
+        }
+
+        private static class EnumErrorCache<TEnum>
+            where TEnum : struct, Enum
+        {
+            internal static readonly Dictionary<TEnum, Error> Errors =
+                CreateCache();
+
+            private static Dictionary<TEnum, Error> CreateCache()
+            {
+                var values = Enum.GetValues(typeof(TEnum));
+                var dictionary = new Dictionary<TEnum, Error>(values.Length);
+
+                foreach (TEnum value in values)
+                {
+                    dictionary[value] = CreateError(value);
+                }
+
+                return dictionary;
+            }
+        }
+
+        private static Error CreateError<TEnum>(TEnum @enum)
+            where TEnum : struct, Enum
+        {
+            var enumName = @enum.ToString();
+            var errorAttribute = Extensions.GetErrorAttributeFromEnum<TEnum>(enumName);
+            var errorCode = Extensions.GetValue(@enum).ToString();
+
+            return errorAttribute is null
+                ? new Error(
+                    Extensions.GetTitleFromEnum<TEnum>(enumName)
+                    ?? ResponseDefaults.ErrorTitles.Error,
+                    Extensions.GetDescriptionFromEnum<TEnum>(enumName)
+                    ?? enumName,
+                    Extensions.GetTracesFromEnum<TEnum>(enumName),
+                    errorCode,
+                    Extensions.GetHelpLinkFromEnum<TEnum>(enumName),
+                    null,
+                    ErrorType.Custom)
+                : new Error(
+                    errorAttribute.Title,
+                    errorAttribute.Description,
+                    errorAttribute.Traces,
+                    errorCode,
+                    errorAttribute.HelpLink,
+                    null,
+                    ErrorType.Custom);
         }
     }
 }

@@ -18,6 +18,6 @@
         /// <summary>
         /// Indicates a standard exception that occurs during processing.
         /// </summary>
-        Exception = 2,
+        Exception = 2
     }
 }

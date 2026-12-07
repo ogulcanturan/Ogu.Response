@@ -10,10 +10,10 @@ namespace Ogu.Response.Abstractions
     public interface IValidationRule
     {
         /// <summary>
-        /// Gets the <see cref="IValidationFailure"/> associated with this validation rule.
+        /// Gets the <see cref="ValidationFailure"/> associated with this validation rule.
         /// This provides details of the failure.
         /// </summary>
-        IValidationFailure Failure { get; }
+        ValidationFailure Failure { get; }
 
         /// <summary>
         /// Checks if the synchronous condition for this rule fails. If a synchronous condition is defined,

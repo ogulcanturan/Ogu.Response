@@ -160,5 +160,5 @@ public class ValidatorTests
     }
 
     public class InputModel;
-    public class ValidatedModel(List<IValidationFailure> failures) : Validated(failures);
+    public class ValidatedModel(IReadOnlyList<ValidationFailure> failures) : Validated(failures);
 }

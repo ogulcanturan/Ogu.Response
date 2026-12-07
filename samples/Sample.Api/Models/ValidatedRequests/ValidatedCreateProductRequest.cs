@@ -1,9 +1,10 @@
+﻿using Ogu.Response;
 using Ogu.Response.Abstractions;
 using System.Collections.Generic;
 
 namespace Sample.Api.Models.ValidatedRequests;
 
-public class ValidatedCreateProductRequest(List<IValidationFailure> failures = null) : Validated(failures)
+public class ValidatedCreateProductRequest(IReadOnlyList<ValidationFailure> failures = null) : Validated(failures)
 {
     public string Name { get; init; }
 

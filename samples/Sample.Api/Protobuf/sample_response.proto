@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package sample.api.v2;
+option csharp_namespace = "Sample.Api.Protobuf";
+
+message SampleResponse {
+  bool success = 1;
+  int32 status = 2;
+  SampleData data = 3;
+  repeated ResponseError errors = 4;
+  optional bool is_example = 5;
+}
+
+message SampleData {
+  int32 id = 1;
+  optional string name = 2;
+  int32 age = 3;
+}
+
+message ResponseError {
+  optional string title = 1;
+  optional string description = 2;
+  optional string traces = 3;
+  optional string code = 4;
+  optional string help_link = 5;
+  ResponseErrorKind type = 6;
+  repeated FieldFailure validation_failures = 7;
+}
+
+message FieldFailure {
+  optional string property_name = 1;
+  optional string message = 2;
+  FailureSeverity severity = 3;
+  optional string code = 4;
+  optional string attempted_value = 5;
+}
+
+enum ResponseErrorKind {
+  RESPONSE_ERROR_KIND_CUSTOM = 0;
+  RESPONSE_ERROR_KIND_VALIDATION = 1;
+  RESPONSE_ERROR_KIND_EXCEPTION = 2;
+}
+
+enum FailureSeverity {
+  FAILURE_SEVERITY_ERROR = 0;
+  FAILURE_SEVERITY_WARNING = 1;
+  FAILURE_SEVERITY_INFO = 2;
+}

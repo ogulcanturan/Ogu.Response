@@ -23,6 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\samples\Sample.Api\Sample.Api.csproj" />
     <ProjectReference Include="..\..\src\Ogu.AspNetCore.Response\Ogu.AspNetCore.Response.csproj" />
     <ProjectReference Include="..\..\src\Ogu.Response.Abstractions\Ogu.Response.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\Ogu.Response\Ogu.Response.csproj" />

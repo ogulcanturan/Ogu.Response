@@ -1,12 +1,25 @@
 ﻿using Ogu.Response;
-using Ogu.Response.Abstractions;
+
+using System.Net;
 
 namespace Unit.Tests.Response;
 
 public class ValidationFailureExtensionsTests
 {
     [Fact]
-    public void ToResponse_WithValidationFailure_ReturnsIResponse()
+    public void ToResponseOfPreservesAttemptedValue()
+    {
+        var failure = new ValidationFailure("Quantity", "Quantity is out of range", 0);
+        var single = failure.ToResponseOf<int>();
+        var multiple = new[] { failure }.ToResponseOf<int>();
+
+        Assert.Equal(HttpStatusCode.BadRequest, single.Status);
+        Assert.Same(failure, Assert.Single(Assert.Single(single.Errors).ValidationFailures));
+        Assert.Same(failure, Assert.Single(Assert.Single(multiple.Errors).ValidationFailures));
+    }
+
+    [Fact]
+    public void ToResponse_WithValidationFailure_ReturnsResponse()
     {
         var validationFailure = new ValidationFailure("TestProperty", "Test error message");
 
@@ -25,9 +38,9 @@ public class ValidationFailureExtensionsTests
     }
 
     [Fact]
-    public void ToResponse_WithValidationFailureList_ReturnsIResponse()
+    public void ToResponse_WithValidationFailureList_ReturnsResponse()
     {
-        List<IValidationFailure> validationFailures =
+        List<ValidationFailure> validationFailures =
         [
             new ValidationFailure("TestProperty1", "Test error message 1"),
             new ValidationFailure("TestProperty2", "Test error message 2")
@@ -49,12 +62,12 @@ public class ValidationFailureExtensionsTests
     }
 
     [Fact]
-    public void ToResponseT_WithValidationFailure_ReturnsIResponse()
+    public void ToResponseT_WithValidationFailure_ReturnsResponse()
     {
         var validationFailure = new ValidationFailure("TestProperty", "Test error message");
 
         // Act
-        var response = ValidationFailureExtensions.ToResponseOf<int>(validationFailure);
+        var response = ValidationFailureExtensions.ToResponse<int>(validationFailure);
 
         // Assert
         Assert.NotNull(response);
@@ -68,16 +81,16 @@ public class ValidationFailureExtensionsTests
     }
 
     [Fact]
-    public void ToResponseT_WithValidationFailureList_ReturnsIResponse()
+    public void ToResponseT_WithValidationFailureList_ReturnsResponse()
     {
-        List<IValidationFailure> validationFailures =
+        List<ValidationFailure> validationFailures =
         [
             new ValidationFailure("TestProperty1", "Test error message 1"),
             new ValidationFailure("TestProperty2", "Test error message 2")
         ];
 
         // Act
-        var response = ValidationFailureExtensions.ToResponseOf<int>(validationFailures);
+        var response = ValidationFailureExtensions.ToResponse<int>(validationFailures);
 
         // Assert
         Assert.NotNull(response);
